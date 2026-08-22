@@ -1,6 +1,10 @@
 package com.wpai.omnifix.client;
 
 import com.mojang.logging.LogUtils;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.client.event.RenderFrameEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.slf4j.Logger;
@@ -18,6 +22,8 @@ public final class ChunkRenderProfiler {
     private static final long SIXTY_FPS_FRAME_BUDGET_NANOS = 16_666_667L;
     private static final RenderMetricWindow METRIC_WINDOW =
             new RenderMetricWindow(SAMPLE_CAPACITY, SIXTY_FPS_FRAME_BUDGET_NANOS);
+    private static final TravelContextWindow<ResourceKey<Level>> TRAVEL_WINDOW =
+            new TravelContextWindow<>(SAMPLE_CAPACITY);
 
     private static long frameStartNanos;
     private static long terrainPassNanos = -1L;
@@ -53,22 +59,79 @@ public final class ChunkRenderProfiler {
         if (terrainPassNanos >= 0L) {
             METRIC_WINDOW.recordTerrainPass(terrainPassNanos);
         }
+        recordTravelContext();
         if (METRIC_WINDOW.isFull()) {
-            logWindow(METRIC_WINDOW.snapshotAndReset());
+            final RenderMetricWindow.RenderMetricSummary renderSummary = METRIC_WINDOW.snapshotAndReset();
+            final TravelContextWindow.TravelContextSummary<ResourceKey<Level>> travelSummary =
+                    TRAVEL_WINDOW.snapshotAndReset();
+            logWindow(renderSummary, travelSummary, TravelEvidenceDecision.evaluate(renderSummary, travelSummary));
             resetFrameTiming();
         }
     }
 
-    private static void logWindow(final RenderMetricWindow.RenderMetricSummary summary) {
+    private static void recordTravelContext() {
+        final Minecraft minecraft = Minecraft.getInstance();
+        final LocalPlayer player = minecraft.player;
+        final Level level = minecraft.level;
+        if (player == null || level == null) {
+            TRAVEL_WINDOW.recordMenuFrame();
+            return;
+        }
+
+        final ResourceKey<Level> dimension = level.dimension();
+        final double x = player.getX();
+        final double y = player.getY();
+        final double z = player.getZ();
+        final int chunkX = toChunkCoordinate(x);
+        final int chunkZ = toChunkCoordinate(z);
+        if (minecraft.isPaused()) {
+            TRAVEL_WINDOW.recordPausedWorldFrame(dimension, x, y, z, chunkX, chunkZ);
+        } else {
+            TRAVEL_WINDOW.recordActiveWorldFrame(dimension, x, y, z, chunkX, chunkZ);
+        }
+    }
+
+    static int toChunkCoordinate(final double coordinate) {
+        return ((int) Math.floor(coordinate)) >> 4;
+    }
+
+    private static void logWindow(
+            final RenderMetricWindow.RenderMetricSummary renderSummary,
+            final TravelContextWindow.TravelContextSummary<ResourceKey<Level>> travelSummary,
+            final TravelEvidenceDecision.Decision prefetchDecision
+    ) {
         LOGGER.info(
-                "OmniFix render window: frames={}, avgFrameMs={}, p95FrameMs={}, framesOver16_67Ms={}, avgSolidTerrainMs={}, terrainSamples={}",
-                summary.frameCount(),
-                round(summary.averageFrameMs()),
-                round(summary.p95FrameMs()),
-                summary.framesOverBudget(),
-                round(summary.averageTerrainPassMs()),
-                summary.terrainPassSamples()
+                "OmniFix render window: frames={}, avgFrameMs={}, p95FrameMs={}, framesOver16_67Ms={}, avgSolidTerrainMs={}, terrainSamples={}, context={}, playerMoving={}, activeWorldFrames={}, pausedWorldFrames={}, menuFrames={}, movingFrames={}, pathDisplacementBlocks={}, netDisplacementBlocks={}, chunkTransitions={}, dimensionTransitions={}, startDimension={}, endDimension={}, startChunk={}, endChunk={}, automaticPrefetch={}",
+                renderSummary.frameCount(),
+                round(renderSummary.averageFrameMs()),
+                round(renderSummary.p95FrameMs()),
+                renderSummary.framesOverBudget(),
+                round(renderSummary.averageTerrainPassMs()),
+                renderSummary.terrainPassSamples(),
+                travelSummary.context(),
+                travelSummary.playerMoving(),
+                travelSummary.activeWorldFrames(),
+                travelSummary.pausedWorldFrames(),
+                travelSummary.menuFrames(),
+                travelSummary.movingActiveFrames(),
+                round(travelSummary.pathDisplacementBlocks()),
+                round(travelSummary.netDisplacementBlocks()),
+                travelSummary.chunkTransitions(),
+                travelSummary.dimensionTransitions(),
+                dimensionName(travelSummary.startDimension()),
+                dimensionName(travelSummary.endDimension()),
+                formatChunk(travelSummary.startChunkX(), travelSummary.startChunkZ()),
+                formatChunk(travelSummary.endChunkX(), travelSummary.endChunkZ()),
+                prefetchDecision
         );
+    }
+
+    private static String dimensionName(final ResourceKey<Level> dimension) {
+        return dimension == null ? "none" : dimension.location().toString();
+    }
+
+    private static String formatChunk(final int chunkX, final int chunkZ) {
+        return "(" + chunkX + "," + chunkZ + ")";
     }
 
     private static double round(final double value) {

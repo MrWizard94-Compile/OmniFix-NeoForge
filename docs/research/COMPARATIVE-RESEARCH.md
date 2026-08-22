@@ -7,6 +7,13 @@
 **Decision:** Profile first; do not duplicate installed optimizers or patch Sodium/Sable internals without
 controlled evidence.
 
+**0.2.0 update:** The observed 40-second integrated-server stalls occurred while client render windows
+remained below the 60 FPS budget and Sodium workers were idle. This strengthens a server-side
+chunk-availability hypothesis, but does not prove a safe prefetch fix. Target-version source inspection
+found no client-safe NeoForge seam for requesting integrated-server chunks ahead of player movement.
+OmniFix therefore records independently classifiable travel evidence and keeps automatic prefetch
+disabled. See [NeoForge 21.1.248 chunk-acquisition research](NEOFORGE-21.1.248-CHUNK-ACQUISITION.md).
+
 ## Comparison matrix
 
 | Project | Primary role | Relevant strength | Constraint for OmniFix |
@@ -24,7 +31,7 @@ controlled evidence.
 
 ## Component decomposition
 
-| Concern | Existing owner in Aeronautics | OmniFix 0.1.0 position |
+| Concern | Existing owner in Aeronautics | OmniFix 0.2.0 position |
 |---|---|---|
 | Chunk meshing and draw submission | Sodium | Observe public render stages only. |
 | Shader integration | Iris + Sodium + Faithless | Do not replace shaders or change shader state. |
@@ -47,6 +54,9 @@ controlled evidence.
    in-world solid-terrain samples before any optimization is selected.
 5. Resource Pack Overrides is the correct persistent recovery mechanism for Faithless because it is
    designed to restore declared default packs when `options.txt` is reset after a failed load.
+6. The current T10 evidence includes an integrated-server watchdog tick blocked in the vanilla movement
+   path while acquiring a chunk. It is a hypothesis for later server-side investigation, not an
+   authorization to call `ServerChunkCache`, add tickets, or bypass Sable, Lithium, or Alex's Caves.
 
 ## Local stack verification
 

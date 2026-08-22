@@ -1,4 +1,4 @@
-# Delivery Manifest: OmniFix NeoForge 0.1.0
+# Delivery Manifest: OmniFix NeoForge 0.2.0
 
 Every file below is a source-controlled part of this delivery. Generated build
 output, Gradle caches, development runs, and logs are excluded by `.gitignore`.
@@ -27,9 +27,15 @@ output, Gradle caches, development runs, and logs are excluded by `.gitignore`.
 | `docs/INSTANCE-INTEGRATION.md` | Aeronautics installation and Faithless repair record. |
 | `docs/TEST-STRATEGY.md` | Intended-behavior test strategy. |
 | `docs/adr/ADR-0001-sodium-compatible-profiling-first.md` | Decision to measure before touching Sodium-adjacent internals. |
+| `docs/adr/ADR-0002-client-only-evidence-no-server-prefetch.md` | Decision to retain a client-only, disabled-prefetch safety boundary. |
 | `docs/research/COMPARATIVE-RESEARCH.md` | Version-specific upstream research and compatibility rationale. |
+| `docs/research/NEOFORGE-21.1.248-CHUNK-ACQUISITION.md` | Target-version chunk-acquisition contracts and rejected unsafe alternatives. |
 | `src/main/java/com/wpai/omnifix/OmniFixNeoForge.java` | NeoForge mod entry point and event registration. |
-| `src/main/java/com/wpai/omnifix/client/ChunkRenderProfiler.java` | Client-side render timing observer and bounded logging. |
+| `src/main/java/com/wpai/omnifix/client/ChunkRenderProfiler.java` | Client-side render and frame-aligned travel observer. |
 | `src/main/java/com/wpai/omnifix/client/RenderMetricWindow.java` | Allocation-bounded metric aggregation and percentile calculation. |
+| `src/main/java/com/wpai/omnifix/client/TravelContextWindow.java` | Bounded, side-effect-free travel-context aggregation and classification. |
+| `src/main/java/com/wpai/omnifix/client/TravelEvidenceDecision.java` | Pure disabled-prefetch decision policy. |
 | `src/main/resources/META-INF/neoforge.mods.toml` | NeoForge mod metadata and client-only dependency declaration. |
 | `src/test/java/com/wpai/omnifix/client/RenderMetricWindowTest.java` | Behavioral tests for aggregation, reset, and rejected invalid samples. |
+| `src/test/java/com/wpai/omnifix/client/TravelContextWindowTest.java` | Behavioral tests for travel classification and bounded error conditions. |
+| `src/test/java/com/wpai/omnifix/client/TravelEvidenceDecisionTest.java` | Behavioral tests proving all automatic-prefetch outcomes remain disabled. |

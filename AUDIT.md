@@ -1,37 +1,40 @@
-# Audit Report: OmniFix NeoForge 0.1.0
+# Audit Report: OmniFix NeoForge 0.2.0
 
 **Audit date:** 2026-08-22
-**Scope:** The OmniFix NeoForge source tree and its installation in All of
-Create Aeronautics on Minecraft 1.21.1 / NeoForge 21.1.248.
+**Scope:** OmniFix NeoForge source for Minecraft 1.21.1 / NeoForge 21.1.248.
 
 ## Executive result
 
-The source release is clean: its locked-dependency Gradle build, Checkstyle
-gate, and two behavior tests passed. The installed jar matches the source jar
-by SHA-256. Faithless now remains active through a successful resource reload.
+OmniFix 0.2.0 is a client-only evidence release. It adds a bounded 600-frame
+travel-context record to the existing render window and always keeps automatic
+chunk prefetch disabled. It does not claim to fix the observed integrated-server
+chunk stall.
 
-This is a profiling release, not a claim that chunk rendering has already
-become faster. A real-world route must supply terrain-pass observations before
-any rendering intervention is justified.
+The clean locked-dependency build generated the 0.2.0 jar, Checkstyle passed,
+and all nine behavioral tests passed. The source jar was copied to the closed
+instance, matched by SHA-256, and started successfully. Faithless remained
+selected through a new ResourceManager reload and Minecraft returned to a
+normal rendered title screen.
 
 ## Findings
 
 | ID | Severity | Finding | Disposition |
 | --- | --- | --- | --- |
-| OFN-A-001 | Medium | Faithless contained malformed JSON assets. | Remediated and strict JSON-validated. |
-| OFN-A-002 | High | Faithless 1.21.8 core shaders require an unavailable 1.21.8 GLSL ABI. | Remediated non-destructively; all 30 shader entries are preserved outside the active shader namespace. |
-| OFN-A-003 | Medium | Resource reload could reset the selected external Faithless pack. | Remediated through Resource Pack Overrides required default-pack configuration. |
-| OFN-A-004 | Low | The Aeronautics log retains unrelated warnings from existing mods, Connector, and compatibility mixins. | Accepted as inherited instance noise; no source suppression or unsafe workaround was added. |
-| OFN-A-005 | Informational | Direct Sodium renderer hooks, mixins, reflection, thread-pool changes, and Sable changes would carry a high compatibility risk. | Avoided by ADR-0001 and enforced by the current architecture. |
+| OFN-A-001 | Medium | Faithless had 1.21.8 assets incompatible with the target instance. | Previously remediated non-destructively and revalidated selected through the 0.2.0 reload. |
+| OFN-A-002 | High | T10 watchdog captures show an approximately 40-second integrated-server player-movement tick waiting through `ServerChunkCache#getChunk`, while client rendering stayed under budget. | Evidence supports a server-side chunk-availability hypothesis, not causation or a safe fix. |
+| OFN-A-003 | High | `ServerChunkCache#getChunkFuture(..., load=true)` can add tickets and managed-block server work; eager chunk event interaction also has a deadlock warning. | Automatic prefetch rejected for this client-only release; ADR-0002 records the hard boundary. |
+| OFN-A-004 | Low | Existing Aeronautics logs contain unrelated third-party warning/error noise. | Inherited; neither hidden nor attributed to OmniFix or Faithless without evidence. |
+| OFN-A-005 | Informational | Changing Sodium, Sable, Lithium, Alex's Caves, renderer hooks, or schedulers would violate compatibility constraints. | No such change is present. |
 
 ## Source verification
 
 ```text
-Command: .\\gradlew.bat build --no-daemon --warning-mode all --console=plain
-Result: BUILD SUCCESSFUL
-Tasks: 33 actionable; 3 executed, 30 up-to-date
-Tests: 2, failures 0, errors 0, skipped 0
+Command: .\\gradlew.bat clean build --no-daemon --warning-mode all --console=plain
+Result: 0.2.0 jar and sources jar regenerated successfully
+Tests: 9, failures 0, errors 0, skipped 0
 Checkstyle: passed through Gradle check
+Dependency lock: unchanged
+Whitespace check: git diff --check passed
 ```
 
 The Gradle one-use daemon notice is expected when `--no-daemon` is used with
@@ -40,17 +43,51 @@ runtime warning from OmniFix.
 
 ## Security review
 
-OmniFix exposes no network endpoint, file parser, command execution path,
-reflection access, mixin, or externally writable configuration. Its client
-event listeners record primitive duration values and emit bounded aggregate log
-messages. The code does not handle credentials or personal data.
+No dependency was added, updated, or removed. The source contains no server
+chunk-cache access, ticket/forced-chunk operation, packet channel, network
+endpoint, file parser, command execution, reflection, mixin, access
+transformer, native library, or external configuration surface. Each frame
+records scalar client state only; full-window logging is bounded. No Sodium,
+Sable, Lithium, Alex's Caves, Faithless, mod-pack, or saved-world content is
+modified by the source.
+
+## Runtime integration evidence
+
+The closed instance contained only `omnifix-neoforge-0.2.0.jar` after the
+replacement. Its SHA-256 exactly matched the source build:
+`6D1A6771B677AB4EDF84E253FC47FFBE07B6C9DBEDAB1B7D4B280F822A50E0F0`.
+The previous `omnifix-neoforge-0.1.0.jar` was copied and hash-verified at
+`backups/omnifix/20260822-1600/omnifix-neoforge-0.1.0.jar` before its sole
+copy in `mods` was removed.
+
+At `16:07:11.113`, the fresh instance logged `OmniFix NeoForge initialized;
+bounded render and travel telemetry is active.` At `16:08:54.655`, the log
+listed `file/Faithless 1.21.8.zip` in `Reloading ResourceManager`. The pack was
+visibly selected both before and after that reload, and the title screen again
+rendered normally. The post-launch search found zero OmniFix WARN/ERROR/FATAL
+lines and zero Faithless fatal-resource-load signatures.
+
+The reload retained two non-fatal, pre-existing compatibility warnings: a
+Continuity unknown-block entry for `minecraft:resin_brick_wall` and Sodium's
+notice that listed Faithless shader files should be ignored. Neither was a
+`Failed to load resources`, malformed-JSON, or `dynamictransforms.glsl` failure.
+
+## Residual risk and admission gate
+
+The travel classifier establishes observation quality, not chunk-generation or
+stall causation. A future mitigation requires at least three fully active
+`STREAMING_TRAVEL` windows with terrain samples, timestamp correlation to
+server evidence, a supported server-side architecture, explicit director
+approval, and a new compatibility/safety review. Until then,
+`automaticPrefetch=DISABLED_NO_SUPPORTED_SERVER_API` is the intended safe
+result for a qualified travel window.
 
 ## Sign-off
 
-Engineering review: passed
+Engineering review: source scope passed
 
-Security review: passed for the stated scope
+Security review: source scope passed
 
-Runtime integration: passed for OmniFix load and Faithless resource reload
+Runtime integration: passed for 0.2.0 startup, unchanged Faithless reload, and rendered title screen
 
-Performance-improvement claim: intentionally not made without in-world data
+Performance-improvement claim: intentionally not made

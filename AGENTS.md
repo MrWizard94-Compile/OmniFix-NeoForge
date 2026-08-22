@@ -5,10 +5,10 @@ The binding engineering law is the WPAI AGENTS Constitution; this file narrows i
 
 ## Current product boundary
 
-OmniFix NeoForge 0.1.0 is a client-side, evidence-gathering release for Minecraft 1.21.1 and
-NeoForge 21.1.248. It records bounded frame and solid-terrain-pass timings. It does not claim a
-chunk-render speed improvement until a controlled in-world baseline identifies a safe, measurable
-target.
+OmniFix NeoForge 0.2.0 is a client-side, evidence-gathering release for Minecraft 1.21.1 and
+NeoForge 21.1.248. It records bounded render timings together with frame-aligned player-travel context.
+It does not claim a chunk-render or server-tick speed improvement until controlled in-world evidence
+identifies a safe, measurable target.
 
 ## Compatibility rules
 
@@ -21,6 +21,9 @@ target.
   benchmark appear faster. A measurable bottleneck and a compatibility analysis are prerequisites.
 - The mod must remain client-only and must not alter gameplay, recipes, worlds, entities, resource
   packs, or networking.
+- Do not call `ServerChunkCache`, add chunk tickets, force chunks, or access the integrated server from
+  client render/tick events. The 1.21.1 source contract can synchronously wait for chunk work and is not
+  a client-safe prefetch seam.
 
 ## Engineering rules
 
@@ -34,8 +37,10 @@ target.
 ## Verification
 
 ```powershell
-.\gradlew.bat check --no-daemon --warning-mode all
-.\gradlew.bat build --no-daemon --warning-mode all
+.\gradlew.bat check --no-daemon --warning-mode all --console=plain
+.\gradlew.bat build --no-daemon --warning-mode all --console=plain
 ```
 
 Both commands must finish successfully with no project compiler, test, or Checkstyle warnings.
+Runtime validation must confirm both a title/menu window and a fully active `STREAMING_TRAVEL` window;
+automatic prefetch must remain disabled unless a separately approved, supported server-side design exists.
