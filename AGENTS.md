@@ -1,0 +1,41 @@
+# OmniFix NeoForge Contributor Guide
+
+Start with the repository [README](README.md), then read the architecture and test strategy in `docs/`.
+The binding engineering law is the WPAI AGENTS Constitution; this file narrows it to this repository.
+
+## Current product boundary
+
+OmniFix NeoForge 0.1.0 is a client-side, evidence-gathering release for Minecraft 1.21.1 and
+NeoForge 21.1.248. It records bounded frame and solid-terrain-pass timings. It does not claim a
+chunk-render speed improvement until a controlled in-world baseline identifies a safe, measurable
+target.
+
+## Compatibility rules
+
+- Sodium owns this instance's chunk-meshing pipeline. Do not copy the old Forge 1.20.1 OmniFix
+  vanilla-renderer mixins into this project.
+- Sable is an intrusive moving-sublevel physics library. Do not change thread ownership, chunk I/O,
+  render scheduling, or Sable internals without a version-specific design, automated coverage, and
+  a repeatable in-world profile.
+- Do not add renderer mixins, reflection, access transformers, or native code merely to make a
+  benchmark appear faster. A measurable bottleneck and a compatibility analysis are prerequisites.
+- The mod must remain client-only and must not alter gameplay, recipes, worlds, entities, resource
+  packs, or networking.
+
+## Engineering rules
+
+- Java 21 only. Match the NeoForge 21.1.248 event APIs in `build.gradle`.
+- Keep frame-event work allocation-free: use bounded primitive storage and defer sorting/logging to
+  a completed observation window.
+- Add unit tests for pure aggregation logic and an explicit runtime test for every event/API change.
+- Treat compiler, Checkstyle, and runtime warnings introduced by OmniFix as release blockers.
+- Keep generated `build/`, `.gradle/`, `run/`, `runs/`, and logs untracked.
+
+## Verification
+
+```powershell
+.\gradlew.bat check --no-daemon --warning-mode all
+.\gradlew.bat build --no-daemon --warning-mode all
+```
+
+Both commands must finish successfully with no project compiler, test, or Checkstyle warnings.
